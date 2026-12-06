@@ -5,8 +5,8 @@
   "design_name": "can",
   "description": "",
   "root_path": "/tmp/syn",
-  "created_at": "2026-12-06T01:24:25.982880+00:00",
-  "updated_at": "2026-12-06T01:24:25.982880+00:00",
+  "created_at": "2026-12-06T10:55:46.864360+00:00",
+  "updated_at": "2026-12-06T10:55:46.864360+00:00",
   "base_design": {
     "pdk": "ics55",
     "pdk_root": "/home/runner/.local/share/ecc/pdks/icsprout55/v1.10.102",
@@ -44,8 +44,8 @@
       "start_step": "Synth",
       "end_step": "Synth",
       "status": "success",
-      "created_at": "2026-12-06T01:24:25.982880+00:00",
-      "updated_at": "2026-12-06T01:25:00.785413+00:00",
+      "created_at": "2026-12-06T10:55:46.864360+00:00",
+      "updated_at": "2026-12-06T10:56:29.329350+00:00",
       "parameter_patch": {},
       "metrics_summary": {},
       "step_metrics": {}
