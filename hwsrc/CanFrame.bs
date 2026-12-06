@@ -105,3 +105,27 @@ formatAgrees = List.all roundTrip samples
 txBits :: Frame -> Bit 103
 txBits f = if formatAgrees then layout f
            else error "CanFrame: layout and parse disagree on where the fields are"
+
+fdDlcBytes :: Bit 4 -> UInt 7
+fdDlcBytes d =
+  case d of
+    9  -> 12
+    10 -> 16
+    11 -> 20
+    12 -> 24
+    13 -> 32
+    14 -> 48
+    15 -> 64
+    _  -> zeroExtend (unpack d)
+
+crc17Step :: Bit 17 -> Bit 1 -> Bit 17
+crc17Step c b =
+  let nxt = b ^ c[16:16]
+      c1 = c << 1
+  in if nxt == 1 then c1 ^ 0x1685B else c1
+
+crc21Step :: Bit 21 -> Bit 1 -> Bit 21
+crc21Step c b =
+  let nxt = b ^ c[20:20]
+      c1 = c << 1
+  in if nxt == 1 then c1 ^ 0x102899 else c1

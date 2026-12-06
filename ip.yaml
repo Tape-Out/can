@@ -33,7 +33,19 @@ features:
     type: bool
     default: true
     area:
-      fixed: 960.96
+      fixed: 1069.32
+  fd:
+    type: bool
+    default: false
+    desc: CAN-FD support (64-byte DLC mapping, CRC-17/21, and data-phase bit 
+      timing)
+  fifoDepth:
+    type: choice
+    values: [1, 2, 4, 8]
+    default: 4
+    desc: RX frame FIFO depth
+test:
+  noarea: [fd, fifoDepth]
 emit:
 - kind: bsv
   package: Can
@@ -51,7 +63,7 @@ deps:
   amba: ^0.1
 area:
   base:
-    fixed: 11205.6
+    fixed: 16147.32
   margin: 0.0
   model: points-additive
   error:
@@ -61,14 +73,18 @@ area:
   measured:
   - at:
       filter: false
-    um2: 11205.6
+      fd: false
+      fifoDepth: 4
+    um2: 16147.32
   - at:
       filter: true
-    um2: 12166.56
+      fd: false
+      fifoDepth: 4
+    um2: 17216.64
   corner:
     tool: ecc
     pdk: ics55
     freq_mhz: 100
-    measured: '2026-09-16'
+    measured: '2026-12-06'
     toolchain: bsc 2026.01 · yosys 0.68+195 · ecc 0.1.0a11
-    gen_digest: sha256:de002e701831379e
+    gen_digest: sha256:2d176e3b4b01f311

@@ -104,3 +104,27 @@ regs:
       - { name: busoff,  bits: "4:4", sw: rw, onwrite: woclr, hw: r, hwset: true, stickybit: true, reset: 0 }
       - { name: arblost, bits: "5:5", sw: rw, onwrite: woclr, hw: r, hwset: true, stickybit: true, reset: 0 }
       - { name: rxover,  bits: "6:6", sw: rw, onwrite: woclr, hw: r, hwset: true, stickybit: true, reset: 0 }
+  - name: fdctrl
+    offset: 0x40
+    desc: CAN-FD control and error state indicator
+    feature: fd
+    fields:
+      - { name: fdf, bits: "0:0", sw: rw, hw: r, reset: 0 }
+      - { name: brs, bits: "1:1", sw: rw, hw: r, reset: 0 }
+      - { name: esi, bits: "2:2", sw: r, hw: w, volatile: true }
+  - name: dbtr
+    offset: 0x44
+    desc: CAN-FD data phase bit timing, each value minus one
+    feature: fd
+    fields:
+      - { name: dbrp, bits: "7:0",   sw: rw, hw: r, reset: 1 }
+      - { name: dts1, bits: "11:8",  sw: rw, hw: r, reset: 5 }
+      - { name: dts2, bits: "14:12", sw: rw, hw: r, reset: 2 }
+      - { name: dsjw, bits: "17:16", sw: rw, hw: r, reset: 1 }
+  - name: fifo_stat
+    offset: 0x48
+    desc: RX/TX frame FIFO occupancy and configured depth
+    fields:
+      - { name: rx_cnt, bits: "7:0",   sw: r, hw: w, volatile: true }
+      - { name: tx_cnt, bits: "15:8",  sw: r, hw: w, volatile: true }
+      - { name: depth,  bits: "23:16", sw: r, hw: w, volatile: true }

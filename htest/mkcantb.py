@@ -16,6 +16,8 @@ out.mkdir(parents=True, exist_ok=True)
 cfg = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}
 label = cfg.get("label", "")
 filt = bool(cfg.get("knobs", {}).get("filter", True))
+fd = bool(cfg.get("knobs", {}).get("fd", False))
+fifo_depth = int(cfg.get("knobs", {}).get("fifoDepth", 4))
 
 BRP, TS1, TS2, SJW = 3, 6, 1, 1
 BT = (BRP + 1) * (1 + (TS1 + 1) + (TS2 + 1))
@@ -424,8 +426,8 @@ import Can::*;
 
 (* synthesize *)
 module mkCan@L@Tb(Empty);
-  CanIfc#(8, 32) n0 <- mkCan(CanCfg { filter: @FILTB@ });
-  CanIfc#(8, 32) n1 <- mkCan(CanCfg { filter: @FILTB@ });
+  CanIfc#(8, 32) n0 <- mkCan(CanCfg { filter: @FILTB@, fd: @FDB@, fifoDepth: @DEPTH@ });
+  CanIfc#(8, 32) n1 <- mkCan(CanCfg { filter: @FILTB@, fd: @FDB@, fifoDepth: @DEPTH@ });
   Vector#(2, CanIfc#(8, 32)) nd = cons(n0, cons(n1, nil));
 
   Reg#(UInt#(32)) cyc <- mkConfigReg(0);
@@ -577,19 +579,30 @@ module mkCan@L@Tb(Empty);
     action if (cyc - t0 >= 300000) begin $display("FAIL the two nodes never both went idle: %s", what); bad <= True; end endaction
   endseq;
 
-  Stmt test = seq
-@STEPS@
+  Stmt test1 = seq
+@STEPS1@
   endseq;
 
-  FSM fsm <- mkFSM(test);
-  Reg#(Bool) started <- mkReg(False);
+  Stmt test2 = seq
+@STEPS2@
+  endseq;
 
-  rule go (!started);
-    started <= True;
-    fsm.start;
+  FSM fsm1 <- mkFSM(test1);
+  FSM fsm2 <- mkFSM(test2);
+  Reg#(Bool) started1 <- mkReg(False);
+  Reg#(Bool) started2 <- mkReg(False);
+
+  rule go1 (!started1);
+    started1 <= True;
+    fsm1.start;
   endrule
 
-  rule fin (started && fsm.done);
+  rule go2 (started1 && fsm1.done && !started2);
+    started2 <= True;
+    fsm2.start;
+  endrule
+
+  rule fin (started2 && fsm2.done);
     if (bad) $display("FAILED");
     else $display("PASS can: @VERDICT@");
     $finish(bad ? 1 : 0);
@@ -602,10 +615,13 @@ endpackage
 txt = (TEMPLATE.replace("@L@", label)
        .replace("@FILT@", str(filt))
        .replace("@FILTB@", "True" if filt else "False")
+       .replace("@FDB@", "True" if fd else "False")
+       .replace("@DEPTH@", str(fifo_depth))
        .replace("@SCRIPTS@", script_cases)
        .replace("@SCRLENS@", script_lens)
        .replace("@LIMIT@", "900000")
-       .replace("@STEPS@", "\n".join(S))
+       .replace("@STEPS1@", "\n".join(S[:len(S)//2]))
+       .replace("@STEPS2@", "\n".join(S[len(S)//2:]))
        .replace("@VERDICT@", verdict))
 
 (out / f"Can{label}Tb.bsv").write_text(txt, encoding="utf-8")

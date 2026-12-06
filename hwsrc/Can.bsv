@@ -6,6 +6,7 @@ package Can;
 // 全部状态只归 step 一条规则写；命令脉冲在总线方法之后才有，由 CReg 递到下一拍。
 
 import Vector::*;
+import FIFOF::*;
 import RegIf::*;
 import CanRegs::*;
 import CanFrame::*;
@@ -13,7 +14,9 @@ import CanFault::*;
 import Gf2::*;
 
 typedef struct {
-  Bool filter;
+  Bool    filter;
+  Bool    fd;
+  Integer fifoDepth;
 } CanCfg;
 
 interface CanPins;
@@ -45,7 +48,9 @@ module mkCan#(CanCfg cfg)(CanIfc#(aw, dw))
               Add#(_c, 2, dw), Add#(_d, 3, dw), Add#(_e, 4, dw), Add#(_f, 8, dw),
               Add#(_g, 9, dw), Add#(_h, 29, dw), Add#(_i, 32, dw));
 
-  CanRegsIfc#(aw, dw) r <- mkCanRegs(CanRegsCfg { filter: cfg.filter });
+  CanRegsIfc#(aw, dw) r <- mkCanRegs(CanRegsCfg { filter: cfg.filter, fd: cfg.fd });
+  FIFOF#(Frame) rxFifo <- mkUGSizedFIFOF(cfg.fifoDepth);
+  Reg#(Bit#(8)) rxCnt  <- mkReg(0);
 
   Wire#(Bit#(1)) rxPin <- mkBypassWire;
   // 收进来的线对本时钟是异步的，打两拍；边沿与采样都看打过两拍的值
@@ -101,11 +106,12 @@ module mkCan#(CanCfg cfg)(CanIfc#(aw, dw))
     if (r.cmd_abort_wr && r.cmd_abort_wr_val == 1) reqAb[1] <= True;
   endrule
 
-  UInt#(8) brp   = unpack(r.btr_brp);
-  UInt#(5) ts1v  = unpack(zeroExtend(r.btr_ts1)) + 1;
-  UInt#(5) tseg1 = ts1v < 2 ? 2 : ts1v;
-  UInt#(5) tseg2 = unpack(zeroExtend(r.btr_ts2)) + 1;
-  UInt#(5) sjw0  = unpack(zeroExtend(r.btr_sjw)) + 1;
+  Bool      fdDataPhase = cfg.fd && r.fdctrl_fdf == 1 && r.fdctrl_brs == 1 && st == Body && pos > 30;
+  UInt#(8)  brp   = fdDataPhase ? unpack(r.dbtr_dbrp) : unpack(r.btr_brp);
+  UInt#(5)  ts1v  = fdDataPhase ? (unpack(zeroExtend(r.dbtr_dts1)) + 1) : (unpack(zeroExtend(r.btr_ts1)) + 1);
+  UInt#(5)  tseg1 = ts1v < 2 ? 2 : ts1v;
+  UInt#(5)  tseg2 = fdDataPhase ? (unpack(zeroExtend(r.dbtr_dts2)) + 1) : (unpack(zeroExtend(r.btr_ts2)) + 1);
+  UInt#(5)  sjw0  = fdDataPhase ? (unpack(zeroExtend(r.dbtr_dsjw)) + 1) : (unpack(zeroExtend(r.btr_sjw)) + 1);
   // PROP_SEG 与 PHASE_SEG1 合在 ts1 里，跳转宽度按 PHASE_SEG2 截，缩短时不越过采样点
   UInt#(5) sjw   = sjw0 > tseg2 ? tseg2 : sjw0;
 
@@ -458,9 +464,20 @@ module mkCan#(CanCfg cfg)(CanIfc#(aw, dw))
     rxTmp <= nRxTmp; txPend <= nTxPend; abortR <= nAbort;
 
     if (deliver && accept(rxTmp)) begin
-      rxBuf <= rxTmp;
+      if (r.events_rxok == 0) begin
+        rxBuf <= rxTmp;
+        r.events_rxok_set(1);
+      end else if (rxFifo.notFull) begin
+        rxFifo.enq(rxTmp);
+        rxCnt <= rxCnt + 1;
+      end else begin
+        r.events_rxover_set(1);
+      end
+    end else if (r.events_rxok == 0 && rxFifo.notEmpty) begin
+      rxBuf <= rxFifo.first;
+      rxFifo.deq;
+      rxCnt <= rxCnt - 1;
       r.events_rxok_set(1);
-      if (r.events_rxok == 1) r.events_rxover_set(1);
     end
     if (evTxOk) r.events_txok_set(1);
     if (errNow || flagBit) r.events_err_set(1);
@@ -484,6 +501,10 @@ module mkCan#(CanCfg cfg)(CanIfc#(aw, dw))
     Bit#(64) d = pack(rxBuf.payload);
     r.rxd0_in(d[31:0]);
     r.rxd1_in(d[63:32]);
+    if (cfg.fd) r.fdctrl_esi_in(m == Passive ? 1 : 0);
+    r.fifo_stat_rx_cnt_in(rxCnt);
+    r.fifo_stat_tx_cnt_in(txPend ? 1 : 0);
+    r.fifo_stat_depth_in(fromInteger(cfg.fifoDepth));
   endrule
 
   interface regs = r.regs;
