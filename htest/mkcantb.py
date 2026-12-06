@@ -396,6 +396,20 @@ emit("snap(0);")
 eq(tec(0), 0, "after recovery: TEC")
 eq(rec(0), 0, "after recovery: REC")
 eq("pack(boTx)", 0, "bus off: can_tx went dominant while bus off")
+emit("rd(0, 8'hF4);")
+eq("rdv", 0x06000007, "arch_id")
+emit("rd(0, 8'hF8);")
+eq("rdv", (fifo_depth << 24) | (2 if fd else 0) | (1 if filt else 0), "cap")
+emit("rd(0, 8'hFC);")
+eq("rdv", 0x00010000, "version")
+emit(f"wr(0, 8'h{EVENTS:02X}, 32'h7F);")
+emit(f"wr(0, 8'h{CTRL:02X}, 3);")
+emit("wr(0, 8'h4C, 1);")
+emit("delay(2);")
+eq("pack(n0.irq)", 1, "irq_set asserted irq")
+emit("wr(0, 8'h50, 1);")
+emit("delay(2);")
+eq("pack(n0.irq)", 0, "irq_clr deasserted irq")
 flush()
 
 script_cases = "\n".join(
@@ -612,6 +626,10 @@ endmodule
 endpackage
 '''
 
+mid = len(S) // 2
+while mid < len(S) and not S[mid].startswith("    // ----"):
+    mid += 1
+
 txt = (TEMPLATE.replace("@L@", label)
        .replace("@FILT@", str(filt))
        .replace("@FILTB@", "True" if filt else "False")
@@ -620,8 +638,8 @@ txt = (TEMPLATE.replace("@L@", label)
        .replace("@SCRIPTS@", script_cases)
        .replace("@SCRLENS@", script_lens)
        .replace("@LIMIT@", "900000")
-       .replace("@STEPS1@", "\n".join(S[:len(S)//2]))
-       .replace("@STEPS2@", "\n".join(S[len(S)//2:]))
+       .replace("@STEPS1@", "\n".join(S[:mid]))
+       .replace("@STEPS2@", "\n".join(S[mid:]))
        .replace("@VERDICT@", verdict))
 
 (out / f"Can{label}Tb.bsv").write_text(txt, encoding="utf-8")

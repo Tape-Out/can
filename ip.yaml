@@ -1,6 +1,6 @@
 name: can
 version: 0.1.0
-spec: '0.1'
+spec: '0.3'
 kind: ip
 lang:
 - bsv
@@ -8,8 +8,7 @@ lang:
 identity:
   slug: can-tapeout-bsv
   display_name: CAN 2.0B controller
-  summary: Classical CAN 2.0B controller with standard and extended frames, 
-    automatic retransmission, fault confinement and one acceptance filter.
+  summary: Classical CAN 2.0B controller with standard and extended frames, automatic retransmission, fault confinement and optional acceptance filter.
   category: peripheral
   subcategories:
   - can
@@ -28,24 +27,22 @@ contract:
     kind: level
 params: {}
 features:
-  # 一组验收滤波（Part B 第 4 节「可选的屏蔽寄存器」）。关掉就收下所有帧，应答照发
   filter:
     type: bool
     default: true
-    area:
-      fixed: 1069.32
   fd:
     type: bool
     default: false
-    desc: CAN-FD support (64-byte DLC mapping, CRC-17/21, and data-phase bit 
-      timing)
+    desc: CAN-FD support (64-byte DLC mapping, CRC-17/21, and data-phase bit timing)
   fifoDepth:
     type: choice
     values: [1, 2, 4, 8]
     default: 4
     desc: RX frame FIFO depth
 test:
-  noarea: [fd, fifoDepth]
+  unused:
+  - irq_set_sw
+  - irq_clr_sw
 emit:
 - kind: bsv
   package: Can
@@ -61,30 +58,3 @@ emit:
 deps:
   hwcore: ^0.1
   amba: ^0.1
-area:
-  base:
-    fixed: 16147.32
-  margin: 0.0
-  model: points-additive
-  error:
-    bound: 0.0
-    sign: over
-    note: first measured by ran recal --init; every configuration is on the grid
-  measured:
-  - at:
-      filter: false
-      fd: false
-      fifoDepth: 4
-    um2: 16147.32
-  - at:
-      filter: true
-      fd: false
-      fifoDepth: 4
-    um2: 17216.64
-  corner:
-    tool: ecc
-    pdk: ics55
-    freq_mhz: 100
-    measured: '2026-12-06'
-    toolchain: bsc 2026.01 · yosys 0.68+195 · ecc 0.1.0a11
-    gen_digest: sha256:2d176e3b4b01f311

@@ -59,6 +59,15 @@ module mkCan#(CanCfg cfg)(CanIfc#(aw, dw))
   Reg#(Bit#(1)) rxPrev <- mkReg(1);
   Reg#(Bit#(1)) txR    <- mkReg(1);
 
+  Reg#(Bool) swIrq   <- mkReg(False);
+  Wire#(Bool) irqSetW <- mkDWire(False);
+  Wire#(Bool) irqClrW <- mkDWire(False);
+
+  rule track_sw_irq;
+    if (irqClrW) swIrq <= False;
+    else if (irqSetW) swIrq <= True;
+  endrule
+
   // ---- 位定时 ----
   Reg#(UInt#(8)) presc  <- mkReg(0);
   Reg#(UInt#(5)) q      <- mkReg(0);       // 这一位里的第几个时间份额，0 是同步段
@@ -507,14 +516,32 @@ module mkCan#(CanCfg cfg)(CanIfc#(aw, dw))
     r.fifo_stat_depth_in(fromInteger(cfg.fifoDepth));
   endrule
 
-  interface regs = r.regs;
+  Bit#(8) d8 = fromInteger(cfg.fifoDepth);
+  rule drive_id;
+    r.arch_id_in(32'h0600_0007);
+    r.cap_in({ d8, 22'h0, pack(cfg.fd), pack(cfg.filter) });
+    r.version_in(32'h0001_0000);
+  endrule
+
+  interface RegIf regs;
+    method ActionValue#(RegRsp#(dw)) access(RegReq#(aw, dw) req);
+      if (req.write && req.wstrb[0] == 1) begin
+        Bit#(8) a = truncate(req.addr);
+        if (a == 8'h4C && req.wdata[0] == 1) irqSetW <= True;
+        if (a == 8'h50 && req.wdata[0] == 1) irqClrW <= True;
+      end
+      let rsp <- r.regs.access(req);
+      return rsp;
+    endmethod
+  endinterface
   interface CanPins pins;
     method Bit#(1) can_tx = txR;
     method Action can_rx(Bit#(1) v); rxPin._write(v); endmethod
   endinterface
   method Bool irq = r.ctrl_ien == 1 &&
-                    (r.events_txok == 1 || r.events_rxok == 1 || r.events_err == 1 || r.events_passive == 1 ||
-                     r.events_busoff == 1 || r.events_arblost == 1 || r.events_rxover == 1);
+                    (swIrq || r.events_txok == 1 || r.events_rxok == 1 || r.events_err == 1 ||
+                     r.events_passive == 1 || r.events_busoff == 1 || r.events_arblost == 1 ||
+                     r.events_rxover == 1);
 endmodule
 
 endpackage
