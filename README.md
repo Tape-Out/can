@@ -1,70 +1,80 @@
-# can
+<div align="center">
 
-CAN 2.0B controller.
+<h1>can</h1>
 
-![maturity](https://img.shields.io/badge/maturity-simulated-yellow) ![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0%20OR%20MulanPSL--2.0-blue)
+<a href="https://github.com/Tape-Out/xrspec"><img alt="spec" src="https://img.shields.io/badge/spec-v0.3-2E3440?style=flat-square"></a>
+<img alt="lang" src="https://img.shields.io/badge/lang-BSV+BH-4C6A92?style=flat-square">
+<img alt="bus" src="https://img.shields.io/badge/bus-flat-5E81AC?style=flat-square">
+<a href="LICENSE-MIT"><img alt="MIT" src="https://img.shields.io/badge/MIT-5E81AC?style=flat-square"></a>
+<a href="LICENSE-APACHE"><img alt="Apache-2.0" src="https://img.shields.io/badge/Apache--2.0-6D8CB5?style=flat-square"></a>
+<a href="LICENSE-MULAN"><img alt="MulanPSL-2.0" src="https://img.shields.io/badge/MulanPSL--2.0-8FC6D6?style=flat-square"></a>
 
-Part of the [Tape-Out](https://github.com/Tape-Out) IP library: Bluespec IP over the
-bus-neutral contracts in [`hwcore`](https://github.com/Tape-Out/hwcore), assembled by
-[`xirang`](https://github.com/Tape-Out/xirang). Maturity runs `planned` -> `simulated` ->
-`fpga-proven` -> `asic-ready` -> `silicon-proven`.
+<sub>Classical CAN 2.0B controller with standard and extended frames, automatic retransmission, fault confinement and optional acceptance filter.</sub>
 
-## Status
+</div>
 
-Simulated. The IP is one Classical CAN node that follows the Bosch CAN Specification 2.0 Part B. It drives `can_tx` and reads `can_rx`; the transceiver (a TJA1050 or similar) is off chip.
+<hr>
 
-It sends and receives standard and extended data and remote frames. It covers bit stuffing, CRC-15, acknowledgement, and the five error types with active and passive error flags. All twelve fault-confinement rules are implemented, together with overload conditions 2 and 3, intermission, suspend transmission, and bus-off with recovery after 128 × 11 recessive bits. Bit timing has a prescaler, hard synchronization and resynchronization with a programmable jump width. A lost arbitration or a failed frame is retransmitted automatically.
+<h3>Configuration</h3>
 
-`CanFrame.bs` holds the frame layout in Bluespec Haskell. The field positions are written twice, once to lay a frame out for sending and once to take a received frame apart, and at compile time a few sample frames are sent through both; if they disagree, the build stops. `CanFault.bs` holds the fault-confinement rules, one constructor and one equation per rule, and derives error-active, error-passive and bus-off from the two counters. `Can.bsv` is the bit-timing and MAC engine. CRC-15 comes from `Gf2` in `hwcore`.
+<div align="center">
+<table>
+<tr><th align="center" valign="middle"><small>Knob</small></th><th align="center" valign="middle"><small>Default</small></th><th align="center" valign="middle"><small>Type / Domain</small></th><th align="center" valign="middle"><small>Description</small></th></tr>
+<tr><td align="center" valign="middle"><small><code>filter</code></small></td><td align="center" valign="middle"><small><code>True</code></small></td><td align="center" valign="middle"><small><code>bool</code></small></td><td align="center" valign="middle"><small>Feature toggle filter</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>fd</code></small></td><td align="center" valign="middle"><small><code>False</code></small></td><td align="center" valign="middle"><small><code>bool</code></small></td><td align="center" valign="middle"><small>CAN-FD support (64-byte DLC mapping, CRC-17/21, and data-phase bit timing)</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>fifoDepth</code></small></td><td align="center" valign="middle"><small><code>4</code></small></td><td align="center" valign="middle"><small><code>bool</code></small></td><td align="center" valign="middle"><small>RX frame FIFO depth</small></td></tr>
+</table>
+</div>
 
-The testbench puts two controllers, a scripted node and a fault injector on a wired-AND bus. It computes every frame's bit stream in Python and self-checks its CRC-15 against the RevEng catalogue first. It checks:
+<details>
+<summary><sub>Register Map</sub></summary>
 
-- reception and acknowledgement of standard, extended and remote frames;
-- a corrupt CRC, a dominant CRC delimiter and six equal bits, each raising its error flag on the right bit with the right error code and receive error count;
-- the acceptance filter;
-- following a node that runs 0.5% fast;
-- the transmitted bit stream, bit by bit;
-- arbitration with automatic retransmission;
-- a forced stuff bit;
-- unacknowledged retries, which must stop at a transmit error count of 128 with the right recessive gaps before each retry;
-- bus-off and its recovery time.
+<br />
 
-## Registers
+<div align="center">
+<table>
+<tr><th align="center" valign="middle"><small>Offset</small></th><th align="center" valign="middle"><small>Register</small></th><th align="center" valign="middle"><small>Description</small></th></tr>
+<tr><td align="center" valign="middle"><small><code>0x000</code></small></td><td align="center" valign="middle"><small><code>ctrl</code></small></td><td align="center" valign="middle"><small>take part in the bus; interrupt enable</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x004</code></small></td><td align="center" valign="middle"><small><code>btr</code></small></td><td align="center" valign="middle"><small>bit timing, each value minus one</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x008</code></small></td><td align="center" valign="middle"><small><code>status</code></small></td><td align="center" valign="middle"><small>fault confinement state, pending transmission, bus idle and the last error code</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x00C</code></small></td><td align="center" valign="middle"><small><code>errcnt</code></small></td><td align="center" valign="middle"><small>transmit and receive error counts</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x010</code></small></td><td align="center" valign="middle"><small><code>txid</code></small></td><td align="center" valign="middle"><small>identifier of the frame to send; a standard identifier sits in 28:18</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x014</code></small></td><td align="center" valign="middle"><small><code>txdlc</code></small></td><td align="center" valign="middle"><small>data length code of the frame to send</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x018</code></small></td><td align="center" valign="middle"><small><code>txd0</code></small></td><td align="center" valign="middle"><small>data bytes 0 to 3 of the frame to send, byte 0 in 7:0</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x01C</code></small></td><td align="center" valign="middle"><small><code>txd1</code></small></td><td align="center" valign="middle"><small>data bytes 4 to 7 of the frame to send</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x020</code></small></td><td align="center" valign="middle"><small><code>cmd</code></small></td><td align="center" valign="middle"><small>request a transmission, or abort the pending one</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x024</code></small></td><td align="center" valign="middle"><small><code>rxid</code></small></td><td align="center" valign="middle"><small>identifier of the last frame received</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x028</code></small></td><td align="center" valign="middle"><small><code>rxdlc</code></small></td><td align="center" valign="middle"><small>data length code of the last frame received</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x02C</code></small></td><td align="center" valign="middle"><small><code>rxd0</code></small></td><td align="center" valign="middle"><small>data bytes 0 to 3 of the last frame received</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x030</code></small></td><td align="center" valign="middle"><small><code>rxd1</code></small></td><td align="center" valign="middle"><small>data bytes 4 to 7 of the last frame received</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x034</code></small></td><td align="center" valign="middle"><small><code>fid</code></small></td><td align="center" valign="middle"><small>acceptance filter identifier</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x038</code></small></td><td align="center" valign="middle"><small><code>fmask</code></small></td><td align="center" valign="middle"><small>acceptance filter mask, one means compare</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x03C</code></small></td><td align="center" valign="middle"><small><code>events</code></small></td><td align="center" valign="middle"><small>sticky events, write one to clear</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x040</code></small></td><td align="center" valign="middle"><small><code>fdctrl</code></small></td><td align="center" valign="middle"><small>CAN-FD control and error state indicator</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x044</code></small></td><td align="center" valign="middle"><small><code>dbtr</code></small></td><td align="center" valign="middle"><small>CAN-FD data phase bit timing, each value minus one</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x048</code></small></td><td align="center" valign="middle"><small><code>fifo_stat</code></small></td><td align="center" valign="middle"><small>RX/TX frame FIFO occupancy and configured depth</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x04C</code></small></td><td align="center" valign="middle"><small><code>irq_set</code></small></td><td align="center" valign="middle"><small>software interrupt injection (write 1 to set)</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x050</code></small></td><td align="center" valign="middle"><small><code>irq_clr</code></small></td><td align="center" valign="middle"><small>software interrupt clear (write 1 to clear)</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x0F4</code></small></td><td align="center" valign="middle"><small><code>arch_id</code></small></td><td align="center" valign="middle"><small>architecture identifier</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x0F8</code></small></td><td align="center" valign="middle"><small><code>cap</code></small></td><td align="center" valign="middle"><small>hardware capability mask</small></td></tr>
+<tr><td align="center" valign="middle"><small><code>0x0FC</code></small></td><td align="center" valign="middle"><small><code>version</code></small></td><td align="center" valign="middle"><small>IP revision identifier</small></td></tr>
+</table>
+</div>
 
-| Offset | Register | Contents |
-| :--: | :--: | :-- |
-| 0x00 | `ctrl` | `en`, `ien` |
-| 0x04 | `btr` | `brp`, `ts1` (PROP_SEG + PHASE_SEG1), `ts2`, `sjw`, each minus one |
-| 0x08 | `status` | fault-confinement state, pending transmission, bus idle, last error code |
-| 0x0C | `errcnt` | transmit and receive error counts |
-| 0x10–0x1C | `txid`, `txdlc`, `txd0`, `txd1` | frame to send |
-| 0x20 | `cmd` | `tx`, `abort` |
-| 0x24–0x30 | `rxid`, `rxdlc`, `rxd0`, `rxd1` | last frame received |
-| 0x34, 0x38 | `fid`, `fmask` | acceptance filter (feature `filter`) |
-| 0x3C | `events` | `txok`, `rxok`, `err`, `passive`, `busoff`, `arblost`, `rxover`; write one to clear |
+</details>
 
-A standard identifier sits in bits 28:18 of the identifier registers.
+<hr>
 
-## Parameters
+<h3>Usage</h3>
 
-| Feature | Default | Meaning |
-| :--: | :--: | :-- |
-| `filter` | on | one identifier and mask pair; off accepts every frame |
+```console
+$ ran lint can
+$ ran test can
+$ ran export can -f rdl
+```
 
-CAN FD, overload condition 1, sleep and wake-up, listen-only and loopback modes, several buffers and FIFOs, time stamps, single-shot transmission and triple sampling are not implemented. Bosch's CAN protocol licence page lists CAN FD, CAN FD Light, TTCAN and CAN XL; check the licensing for your product before tape-out.
+<hr>
 
-## Specification sources
+<h3>License</h3>
 
-The specifications this IP is implemented against, with their links, digests and the clause-by-clause comparison, are kept on the [`spec` branch](https://github.com/Tape-Out/can/tree/spec).
-
-## License
-
-任选其一：
-
-- [MIT](LICENSE-MIT)
-- [Apache 2.0](LICENSE-APACHE)
-- [木兰宽松许可证 第2版](LICENSE-MULAN)
-
-`SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0`
-
-除非另行说明，你提交的贡献按上述三者同时授权，不附加其他条件。
+Licensed under [MIT](LICENSE-MIT), [Apache-2.0](LICENSE-APACHE), or [MulanPSL-2.0](LICENSE-MULAN).
